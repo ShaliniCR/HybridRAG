@@ -1,0 +1,23 @@
+# Render Blueprint: one web service runs both the API and the React app.
+services:
+  - type: web
+    name: hybridrag
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: MONGODB_URI        # your Atlas connection string
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: MONGODB_DB
+        value: hybrid_rag
+      - key: ANTHROPIC_MODEL
+        value: claude-sonnet-5-5
+      # Must be the SAME embedding model your PDFs were embedded with, or search results will be wrong.
+      - key: EMBEDDING_MODEL
+        value: gemini-embedding-2
+      - key: EMBEDDING_DIM
+        value: "768"

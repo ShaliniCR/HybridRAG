@@ -20,4 +20,14 @@ Data questions use the first, text questions the second, mixed questions use bot
 3. `make install`, then `make run-backend` (port 8000) and `make run-frontend` (http://localhost:5173).
 4. `make test` runs the unit tests.
 
-API: `GET /health`, `GET /documents`, `DELETE /documents/{id}`, `POST /uploadpdf`, `POST /answer/traditional`, `POST /answer/hybrid`.
+API (all under `/api`): `GET /api/health`, `GET /api/documents`, `DELETE /api/documents/{id}`, `POST /api/uploadpdf`, `POST /api/answer/traditional`, `POST /api/answer/hybrid`.
+
+## Deploy on Render
+One web service runs both the API and the React app (the Docker image builds the frontend, and FastAPI serves it).
+1. Push this repo to GitHub.
+2. In Render: **New → Blueprint**, pick the repo. It reads `render.yaml`.
+3. Set the secrets when asked: `MONGODB_URI`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`.
+4. In MongoDB Atlas → **Network Access**, allow Render to connect (Render's outbound IPs change, so most people allow `0.0.0.0/0`).
+5. Open the service URL. On first start the app creates the `hrag_vector` search index (about a minute); until it is ready, search falls back to the in-app method.
+
+Notes: `EMBEDDING_MODEL` must be the same model your PDFs were embedded with. The free plan sleeps when idle, so the first request after a pause is slow.

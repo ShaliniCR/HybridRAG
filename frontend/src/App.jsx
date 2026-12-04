@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { HybridFlow, TraditionalFlow } from './Flow'
-import { SAMPLES } from './samples'
+import { SAMPLES, SAMPLE_DOC } from './samples'
 import { askHybrid, askTraditional, checkHealth, deleteDocument, listDocuments, uploadPdf } from './api'
 
 const PANES = [
@@ -164,6 +164,21 @@ export default function App() {
           {docs.map((d) => (
             <li key={d.id} className={`doc ${activeId === d.id ? 'active' : ''}`} onClick={() => setActiveId(d.id)} title={`${d.name} · ${d.tables} tables`}>
               <span className="doc-name">{d.name}</span>
+              {SAMPLE_DOC.match.test(d.name) && (
+                <a
+                  className="doc-link"
+                  href={SAMPLE_DOC.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="Open the original PDF"
+                  aria-label="Open the original PDF"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+                  </svg>
+                </a>
+              )}
               <button className="x" title="Delete document" onClick={(e) => { e.stopPropagation(); removeDoc(d.id) }}>×</button>
             </li>
           ))}
@@ -219,7 +234,12 @@ export default function App() {
         </div>
 
         <details className="samples" open={samplesOpen} onToggle={(e) => setSamplesOpen(e.currentTarget.open)}>
-          <summary>Sample questions <span>(for the FIFA World Cup PDF) · click to ask both pipelines</span></summary>
+          <summary>
+            Sample questions <span>(for the FIFA World Cup PDF) · click to ask both pipelines</span>
+            <a className="view-link" href={SAMPLE_DOC.url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
+              View the PDF ↗
+            </a>
+          </summary>
           <div className="sample-groups">
             {SAMPLES.map((g) => (
               <div key={g.type} className="sample-group">

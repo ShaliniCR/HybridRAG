@@ -34,3 +34,9 @@ export const SAMPLES = [
     ],
   },
 ]
+
+// Where people can read the original PDF the sample questions are about.
+export const SAMPLE_DOC = {
+  match: /fifa world cup/i,
+  url: 'https://drive.google.com/file/d/1hnBgDcBdAI2mKxSKKK4Mg_rlj8H8eWLq/view?usp=sharing',
+}
