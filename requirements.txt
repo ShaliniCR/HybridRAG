@@ -1,0 +1,18 @@
+# API
+fastapi
+uvicorn[standard]
+python-multipart
+python-dotenv
+
+# Agent + LLM (Anthropic) and embeddings (Gemini only)
+langchain>=1.0
+langchain-anthropic>=1.0
+anthropic
+google-genai
+
+# Database
+pymongo
+numpy
+
+# PDF processing
+pdfplumber
