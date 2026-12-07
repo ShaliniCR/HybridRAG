@@ -140,7 +140,7 @@ export default function App() {
       <aside className={`sidebar ${sideOpen ? '' : 'collapsed'}`}>
         <div className="brand">
           <i />
-          <span className="brand-name">HybridRAG</span>
+          <span className="brand-name">Shalini's HybridRAG</span>
           <button
             type="button"
             className="collapse-btn"
