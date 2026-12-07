@@ -1,8 +1,10 @@
-"""Steps 4 and 6: end-to-end answers from BOTH panes through the running API, scored per category.
+"""End-to-end test: golden questions through the running API (one or both panes), scored per category.
 
 Start the backend first (make run-backend), upload the sample PDFs, then from the repo root:
-    python -m evals.run_end_to_end              # with LLM judges for text answers and behaviour
-    python -m evals.run_end_to_end --no-judge   # free: only exact number, tool and status checks
+    python -m evals.run_end_to_end                       # both panes, with LLM judges
+    python -m evals.run_end_to_end --pane traditional    # only the traditional pane
+    python -m evals.run_end_to_end --pane hybrid         # only the hybrid pane
+    python -m evals.run_end_to_end --no-judge            # free: only exact number, tool and status checks
 """
 import argparse
 
@@ -53,7 +55,10 @@ def score(row, pane, uuid, use_judge):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--no-judge", action="store_true", help="skip LLM judges (exact checks only)")
-    use_judge = not ap.parse_args().no_judge
+    ap.add_argument("--pane", choices=["traditional", "hybrid", "both"], default="both")
+    args = ap.parse_args()
+    use_judge = not args.no_judge
+    panes = ("traditional", "hybrid") if args.pane == "both" else (args.pane,)
 
     rows = load_gold()
     uuids = pdf_uuids_from_api()
@@ -61,14 +66,15 @@ def main():
 
     results = []
     for row in rows:
-        for pane in ("traditional", "hybrid"):
+        for pane in panes:
             res = score(row, pane, uuids[row["pdf"]], use_judge)
             results.append(res)
             print(f"{row['id']} {pane:11} correct={res.get('correct', '-')!s:4} "
                   f"behavior={res.get('behavior_ok', '-')!s:4} tools={res.get('right_tools', '-')!s:4} {res['ms']} ms")
 
     df = pd.DataFrame(results)
-    df.to_csv("evals/results.csv", index=False)
+    out_file = "evals/results.csv" if args.pane == "both" else f"evals/results_{args.pane}.csv"
+    df.to_csv(out_file, index=False)
 
     print("\n=== SCORECARD (mean of each check; blank = not applicable) ===")
     cols = [c for c in ("correct", "behavior_ok", "right_tools", "right_doc") if c in df]
@@ -80,10 +86,10 @@ def main():
                 verdict = "meets" if overall.loc[pane, col] >= target else "BELOW"
                 print(f"  {pane:11} {col:12} {overall.loc[pane, col]:.2f}  {verdict} target {target}")
     print("\nSpeed and cost (median per answer):")
-    print(df.groupby("pane")[["ms", "tokens"]].median().round(0).to_string())
+    print(df.groupby("pane")[[c for c in ("ms", "tokens") if c in df]].median().round(0).to_string())
     print("\n=== PER CATEGORY ===")
     print(df.pivot_table(index="category", columns="pane", values=cols).round(2).to_string())
-    print("\nSaved evals/results.csv  (open it and read every failing answer)")
+    print(f"\nSaved {out_file}  (open it and read every failing answer)")
 
 
 if __name__ == "__main__":

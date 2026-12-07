@@ -41,9 +41,21 @@ git pull
 
 ## Step 2: Set up and start the app (in VS Code)
 
-Open the repo folder in VS Code, then in the terminal:
+Open the repo folder in VS Code, then in the terminal.
+
+**Windows (PowerShell):**
+```powershell
+copy .env.template .env                      # then fill in MONGODB_URI, ANTHROPIC_API_KEY, GEMINI_API_KEY
+pip install -r requirements.txt
+pip install -r evals/requirements-evals.txt
+cd frontend; npm install; cd ..
+python app.py                                # terminal 1, port 8000 (or: uvicorn app:app --port 8000)
+cd frontend; npm run dev                     # terminal 2, http://localhost:5173
+```
+
+**Mac / Linux:**
 ```bash
-cp .env.template .env        # set MONGODB_URI, ANTHROPIC_API_KEY, GEMINI_API_KEY
+cp .env.template .env
 make install
 pip install -r evals/requirements-evals.txt
 make run-backend             # terminal 1, port 8000
@@ -83,7 +95,9 @@ python -m unittest tests.test_evals_metrics -v
 ## Step 5: Measure retrieval (no LLM cost)
 
 ```bash
-python -m evals.run_retrieval          # add --k 10 to look deeper
+python -m evals.run_retrieval                          # both pipelines
+python -m evals.run_retrieval --pipeline traditional   # or only one: traditional / hybrid
+python -m evals.run_retrieval --k 10                   # look deeper than the top 5
 ```
 **Why:** if the right chunk is never retrieved, no prompt can fix the answer. Test the retriever on its own first.
 **How it works:** for each text/mixed question it calls `vector_search` (traditional) and `hybrid_search`, then checks whether a chunk containing `gold_answer_text` is in the top k.
@@ -100,8 +114,9 @@ python -m evals.run_generation --swap
 ## Step 7: Run both panes end to end
 
 ```bash
-python -m evals.run_end_to_end              # uses LLM judges for text answers and edge cases
-python -m evals.run_end_to_end --no-judge   # free run: exact number, tool and status checks only
+python -m evals.run_end_to_end                      # both panes, uses LLM judges for text answers and edge cases
+python -m evals.run_end_to_end --pane traditional   # or only one pane: traditional / hybrid
+python -m evals.run_end_to_end --no-judge           # free run: exact number, tool and status checks only
 ```
 **Why:** this is what users actually experience. Every golden question goes through both API endpoints.
 **How each answer is scored:**

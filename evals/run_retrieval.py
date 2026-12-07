@@ -1,7 +1,9 @@
 """Step 2: retrieval quality. Hit@k and MRR@k for traditional (vector) and hybrid search.
 
 Run from the repo root (MongoDB reachable, sample PDFs uploaded):
-    python -m evals.run_retrieval            # k = 5, the app's TOP_K
+    python -m evals.run_retrieval                          # both pipelines, k = 5 (the app's TOP_K)
+    python -m evals.run_retrieval --pipeline traditional   # only traditional (vector search)
+    python -m evals.run_retrieval --pipeline hybrid        # only hybrid (vector + keyword search)
     python -m evals.run_retrieval --k 10
 A chunk counts as relevant if it contains the row's gold_answer_text, so results survive re-chunking.
 """
@@ -16,7 +18,9 @@ from .metrics import rank_all_found
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--k", type=int, default=5)
-    k = ap.parse_args().k
+    ap.add_argument("--pipeline", choices=["traditional", "hybrid", "both"], default="both")
+    args = ap.parse_args()
+    k = args.k
 
     retrieval = backend("retrieval")
     rows = [r for r in load_gold() if r["gold_answer_text"]]
@@ -24,7 +28,9 @@ def main():
     require_pdfs(rows, uuids)
 
     results = []
-    for name, search in [("traditional", retrieval.vector_search), ("hybrid", retrieval.hybrid_search)]:
+    pipelines = [("traditional", retrieval.vector_search), ("hybrid", retrieval.hybrid_search)]
+    pipelines = [(n, f) for n, f in pipelines if args.pipeline in (n, "both")]
+    for name, search in pipelines:
         for r in rows:
             passages = search(r["question"], pdf_uuid=uuids[r["pdf"]], top_k=k)["passages"]
             rank = rank_all_found(passages, r["gold_answer_text"], k)
@@ -36,7 +42,7 @@ def main():
         w.writeheader()
         w.writerows(results)
 
-    for name in ("traditional", "hybrid"):
+    for name, _ in pipelines:
         mine = [x for x in results if x["pipeline"] == name]
         print(f"\n{name.upper():12} Hit@{k} {sum(x['hit'] for x in mine) / len(mine):.2f}   "
               f"MRR@{k} {sum(x['rr'] for x in mine) / len(mine):.2f}   ({len(mine)} questions)")
