@@ -1,0 +1,8 @@
+# Extra packages for the evals (the app's own requirements.txt must be installed too)
+requests
+pandas
+reportlab        # only to rebuild the sample PDFs (evals/build_sample_data.py)
+# optional, only for evals/run_ragas.py:
+# ragas
+# langchain-anthropic
+# langchain-google-genai
