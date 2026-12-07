@@ -116,7 +116,7 @@ def _check_scope(pdf_uuid: Optional[str]) -> None:
 @router.get("/")
 @router.head("/")
 def index():
-    return {"message": "HybridRAG API", "version": "2.1.0"}
+    return {"message": "HybridRAG API", "version": "2.1.1"}
 
 
 @router.get("/health")
