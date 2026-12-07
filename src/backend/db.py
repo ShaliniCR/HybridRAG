@@ -36,7 +36,15 @@ def _ensure_vector_index(db) -> None:
     if not config.USE_ATLAS_VECTOR:
         return
     try:
-        if list(db.chunks.list_search_indexes(config.VECTOR_INDEX)):
+        existing = list(db.chunks.list_search_indexes(config.VECTOR_INDEX))
+        if existing:
+            dims = _index_dims(existing[0])
+            if dims and dims != config.EMBEDDING_DIM:
+                logger.error(
+                    "Atlas index %s was built for %s dimensions but EMBEDDING_DIM=%s. Delete the index in Atlas "
+                    "(Search & Vector Search) and restart, or set EMBEDDING_DIM=%s.",
+                    config.VECTOR_INDEX, dims, config.EMBEDDING_DIM, dims,
+                )
             return
         db.chunks.create_search_index(
             SearchIndexModel(
@@ -56,6 +64,33 @@ def _ensure_vector_index(db) -> None:
         logger.warning("Could not create the Atlas vector index; using in-app vector search instead: %s", e)
 
 
+def _index_dims(index: dict):
+    definition = index.get("latestDefinition") or index.get("definition") or {}
+    for f in definition.get("fields", []):
+        if f.get("type") == "vector":
+            return f.get("numDimensions")
+    return None
+
+
+def vector_index_status() -> dict:
+    """What /api/health shows about the Atlas index: READY, building, missing or unavailable."""
+    if not config.USE_ATLAS_VECTOR:
+        return {"name": config.VECTOR_INDEX, "status": "disabled (USE_ATLAS_VECTOR=false)"}
+    try:
+        idx = list(get_db().chunks.list_search_indexes(config.VECTOR_INDEX))
+    except Exception as e:
+        return {"name": config.VECTOR_INDEX, "status": "unavailable", "detail": str(e)[:200]}
+    if not idx:
+        return {"name": config.VECTOR_INDEX, "status": "missing"}
+    info = {"name": config.VECTOR_INDEX, "status": idx[0].get("status", "UNKNOWN"), "queryable": idx[0].get("queryable") is True}
+    dims = _index_dims(idx[0])
+    if dims:
+        info["dimensions"] = dims
+        if dims != config.EMBEDDING_DIM:
+            info["problem"] = f"index has {dims} dimensions but EMBEDDING_DIM={config.EMBEDDING_DIM}"
+    return info
+
+
 _ready = {"t": 0.0, "ok": False}
 
 
@@ -68,7 +103,7 @@ def vector_index_ready() -> bool:
         return _ready["ok"]
     try:
         idx = list(get_db().chunks.list_search_indexes(config.VECTOR_INDEX))
-        ok = bool(idx) and idx[0].get("queryable") is True
+        ok = bool(idx) and idx[0].get("queryable") is True and _index_dims(idx[0]) in (None, config.EMBEDDING_DIM)
     except Exception:
         ok = False
     _ready.update(t=now, ok=ok)
@@ -79,7 +114,7 @@ def get_db() -> AppDB:
     """Lazily connect so the API can boot (and report health) without MongoDB."""
     global _client, _indexed
     if _client is None:
-        _client = MongoClient(config.MONGODB_URI, serverSelectionTimeoutMS=3000)
+        _client = MongoClient(config.MONGODB_URI, serverSelectionTimeoutMS=8000, connectTimeoutMS=8000)
     db = AppDB(_client[config.MONGODB_DB])
     if not _indexed:
         with _init_lock:  # several requests can arrive at once on startup

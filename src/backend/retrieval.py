@@ -38,7 +38,8 @@ def _filter(pdf_uuid: Optional[str], kind: Optional[str]) -> dict:
 
 def _local_vector_rank(qvec: List[float], flt: dict, pool: int) -> Tuple[List[Tuple[str, float]], int]:
     """Fallback: cosine similarity in the app, against every stored embedding matching `flt`."""
-    docs = list(get_db().chunks.find(flt, {"embedding": 1}))
+    # Skip vectors of another size (PDFs embedded with a different model): they cannot be compared.
+    docs = [d for d in get_db().chunks.find(flt, {"embedding": 1}) if len(d.get("embedding") or []) == len(qvec)]
     if not docs:
         return [], 0
     mat = np.asarray([d["embedding"] for d in docs], dtype=np.float32)

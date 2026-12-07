@@ -33,6 +33,7 @@ export default function App() {
   const [input, setInput] = useState('')
   const [uploading, setUploading] = useState(false)
   const [online, setOnline] = useState(null)
+  const [health, setHealth] = useState(null) // { reachable, ok, problems, warnings }
   const [notice, setNotice] = useState(null)
   const [theme, setTheme] = useState(() => {
     try { return localStorage.getItem('hybridrag.theme') === 'dark' ? 'dark' : 'light' } catch { return 'light' }
@@ -67,7 +68,10 @@ export default function App() {
 
   useEffect(() => {
     let alive = true
-    const tick = async () => { const ok = await checkHealth(); if (alive) setOnline(ok) }
+    const tick = async () => {
+      const h = await checkHealth()
+      if (alive) { setHealth(h); setOnline(h.reachable) }
+    }
     tick()
     const id = setInterval(tick, 10000)
     return () => { alive = false; clearInterval(id) }
@@ -193,8 +197,11 @@ export default function App() {
             <p className="scope">Asking: {activeDoc ? activeDoc.name : 'all documents'}</p>
           </div>
           <div className="top-right">
-            <span className={`status ${online === null ? '' : online ? 'ok' : 'down'}`}>
-              {online === null ? 'checking…' : online ? 'backend online' : 'backend offline'}
+            <span
+              className={`status ${online === null ? '' : online && health?.ok ? 'ok' : 'down'}`}
+              title={[...(health?.problems || []), ...(health?.warnings || [])].join('\n') || undefined}
+            >
+              {online === null ? 'checking…' : !online ? 'backend offline' : health?.ok ? 'backend online' : 'setup problem'}
             </span>
             <button
               type="button"
@@ -210,6 +217,12 @@ export default function App() {
           </div>
         </header>
 
+        {online && health && (health.problems.length > 0 || health.warnings.length > 0) && (
+          <div className={`setup-banner ${health.problems.length ? 'bad' : 'warn'}`} role="status">
+            <strong>{health.problems.length ? 'Fix your setup:' : 'Heads up:'}</strong>
+            <ul>{[...health.problems, ...health.warnings].map((m) => <li key={m}>{m}</li>)}</ul>
+          </div>
+        )}
         {notice && <div className="notice" onClick={() => setNotice(null)}>{notice}</div>}
 
         <div className="panes">

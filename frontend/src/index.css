@@ -206,3 +206,9 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .doc-link svg { width: 14px; height: 14px; }
 .view-link { margin-left: 10px; font-weight: 600; color: var(--accent-text); text-decoration: none; white-space: nowrap; }
 .view-link:hover { text-decoration: underline; }
+
+/* Setup problems reported by /api/health (missing key, wrong password, index not READY...) */
+.setup-banner { margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; font-size: 13px; border: 1px solid var(--line); background: var(--glass); }
+.setup-banner.bad { border-color: var(--err); color: var(--err); }
+.setup-banner ul { margin: 4px 0 0; padding-left: 18px; }
+.setup-banner.warn { color: var(--muted); }

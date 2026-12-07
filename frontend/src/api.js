@@ -30,12 +30,15 @@ function ask(path, query, pdfUuid) {
 export const askTraditional = (q, id) => ask('/answer/traditional', q, id)
 export const askHybrid = (q, id) => ask('/answer/hybrid', q, id)
 
+// { reachable, ok, problems, warnings }. "ok" means everything (MongoDB + both keys) is set up correctly.
 export async function checkHealth() {
   try {
     const res = await fetch(`${BASE}/health`)
-    return res.ok
+    if (!res.ok) return { reachable: false, ok: false, problems: [], warnings: [] }
+    const h = await res.json().catch(() => ({}))
+    return { reachable: true, ok: h.overall_health !== false, problems: h.problems || [], warnings: h.warnings || [] }
   } catch {
-    return false
+    return { reachable: false, ok: false, problems: [], warnings: [] }
   }
 }
 

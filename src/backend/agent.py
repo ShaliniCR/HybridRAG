@@ -128,7 +128,8 @@ def run_agent(question: str, pdf_uuid: Optional[str] = None) -> dict:
         raise RuntimeError("ANTHROPIC_API_KEY is not set")
     catalog = build_catalog(pdf_uuid)
     tables_by_id = {t["table_id"]: t for t in catalog}
-    model = ChatAnthropic(model=config.ANTHROPIC_MODEL, api_key=config.ANTHROPIC_API_KEY, max_tokens=2000)
+    model = ChatAnthropic(model=config.ANTHROPIC_MODEL, api_key=config.ANTHROPIC_API_KEY, max_tokens=2000,
+                          max_retries=3, default_request_timeout=90)
     system_prompt = SYSTEM_TEMPLATE.format(max_rows=MAX_ROWS, catalog=format_catalog(catalog))
     # Mark the (tools + system prompt) prefix cacheable: it is identical on every model call.
     cached_system = SystemMessage(content=[{"type": "text", "text": system_prompt, "cache_control": {"type": "ephemeral"}}])

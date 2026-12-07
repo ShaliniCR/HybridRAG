@@ -20,6 +20,13 @@ Data questions use the first, text questions the second, mixed questions use bot
 3. `make install`, then `make run-backend` (port 8000) and `make run-frontend` (http://localhost:5173).
 4. `make test` runs the unit tests.
 
+**Windows (PowerShell):** `powershell -ExecutionPolicy Bypass -File .\start-windows.ps1` creates `.env` if missing, installs everything and opens the backend, the frontend and the browser.
+
+## Checking it works
+- **Offline tests** (no keys, no database: in-memory MongoDB and fake embeddings): `pip install -r requirements-dev.txt`, then `pytest`. They cover setup mistakes, the FIFA sample table (Brazil = 21 wins, 1966 final 4–2), the full upload → ask → delete path, bad uploads, and partial-upload cleanup.
+- **Live smoke test** (real MongoDB, Gemini and Claude): `python scripts/smoke_test.py` for local, or `python scripts/smoke_test.py https://your-app.onrender.com` for Render. It checks health and the `hrag_vector` index, uploads the FIFA PDF if needed, asks the three assignment questions and checks which tools the right pane used.
+- **`/api/health`** says in plain words what is wrong (placeholder `<db_password>`, a missing or wrong key, Atlas unreachable, index not READY or the wrong size, PDFs embedded with another model). The same messages appear in a banner in the app.
+
 API (all under `/api`): `GET /api/health`, `GET /api/documents`, `DELETE /api/documents/{id}`, `POST /api/uploadpdf`, `POST /api/answer/traditional`, `POST /api/answer/hybrid`.
 
 ## Deploy on Render

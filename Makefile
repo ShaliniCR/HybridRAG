@@ -1,11 +1,16 @@
-.PHONY: install test run-backend run-frontend mongo
+.PHONY: install test smoke run-backend run-frontend mongo
 
 install:
-	uv pip install --python venv/bin/python -r requirements.txt pytest
+	uv pip install --python venv/bin/python -r requirements-dev.txt
 	cd frontend && npm install
 
+# Offline tests: in-memory MongoDB, fake embeddings, no API keys needed.
 test:
-	PYTHONPATH=$$PWD venv/bin/pytest -q tests
+	venv/bin/pytest -q
+
+# Live end-to-end check against a running app: make smoke URL=https://your-app.onrender.com
+smoke:
+	venv/bin/python scripts/smoke_test.py $${URL:-http://localhost:8000}
 
 run-backend:
 	PYTHONPATH=$$PWD venv/bin/uvicorn app:app --reload --port $${PORT:-8000}

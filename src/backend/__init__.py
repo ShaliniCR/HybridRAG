@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from .config import config  # noqa: F401  (loads .env + logging)
+from .config import config  # loads .env + logging
 from .routes import router
 
 logger = logging.getLogger(__name__)
@@ -24,6 +24,10 @@ def create_app() -> FastAPI:
         CORSMiddleware, allow_origins=["*"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"]
     )
     app.include_router(router, prefix="/api")
+    for problem in config.problems():
+        logger.error("SETUP PROBLEM: %s", problem)
+    for warning in config.warnings():
+        logger.warning("Setup warning: %s", warning)
     if WEB_DIST.is_dir():  # mounted last so /api/... always wins
         app.mount("/", StaticFiles(directory=WEB_DIST, html=True), name="web")
         logger.info("Serving the web app from %s", WEB_DIST)

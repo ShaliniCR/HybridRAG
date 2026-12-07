@@ -23,6 +23,7 @@ def _get_client():
 
 def embed(texts: List[str], task_type: str = "RETRIEVAL_DOCUMENT") -> List[List[float]]:
     """Embed texts with Gemini. Vectors are L2-normalised so dot product == cosine."""
+    texts = [t if t and t.strip() else " " for t in texts]  # the API rejects empty strings
     client = _get_client()
     out: List[List[float]] = []
     for i in range(0, len(texts), 100):
@@ -40,6 +41,10 @@ def embed(texts: List[str], task_type: str = "RETRIEVAL_DOCUMENT") -> List[List[
             raise RuntimeError(f"Embedding API returned {len(res.embeddings)} vectors for {len(batch)} texts")
         for e in res.embeddings:
             v = np.asarray(e.values, dtype=np.float32)
+            if v.shape[0] != config.EMBEDDING_DIM:
+                raise RuntimeError(
+                    f"{config.EMBEDDING_MODEL} returned {v.shape[0]} numbers per vector but EMBEDDING_DIM={config.EMBEDDING_DIM}."
+                )
             n = np.linalg.norm(v)
             out.append((v / n if n else v).tolist())
     return out

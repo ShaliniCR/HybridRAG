@@ -35,7 +35,13 @@ def extract_pdf(data: bytes) -> Tuple[List[dict], List[Tuple[int, List[List]]], 
     """Return (text_chunks, raw_tables[(page, rows)], page_count)."""
     text_chunks: List[dict] = []
     raw_tables: List[Tuple[int, List[List]]] = []
-    with pdfplumber.open(io.BytesIO(data)) as pdf:
+    if not data or b"%PDF-" not in data[:1024]:
+        raise ValueError("This file is not a valid PDF.")
+    try:
+        pdf = pdfplumber.open(io.BytesIO(data))
+    except Exception as e:
+        raise ValueError(f"Could not open this PDF (damaged or password-protected?): {e}") from e
+    with pdf:
         pages = len(pdf.pages)
         for n, page in enumerate(pdf.pages, start=1):
             found = page.find_tables()
@@ -50,7 +56,12 @@ def extract_pdf(data: bytes) -> Tuple[List[dict], List[Tuple[int, List[List]]], 
 
 
 def ingest_pdf(filename: str, data: bytes) -> dict:
-    text_chunks, raw_tables, pages = extract_pdf(data)
+    try:
+        text_chunks, raw_tables, pages = extract_pdf(data)
+    except ValueError:
+        raise
+    except Exception as e:  # pdfplumber can fail deep inside a malformed page
+        raise ValueError(f"Could not read this PDF: {e}") from e
     tables = build_tables(raw_tables)
 
     # Table markdown chunks feed the plain-RAG pane (and keyword search); the structured rows feed the SQL-like tool.
@@ -65,6 +76,27 @@ def ingest_pdf(filename: str, data: bytes) -> dict:
     vectors = embed([c["text"] for c in chunks], "RETRIEVAL_DOCUMENT")
     pdf_uuid = str(uuid.uuid4())
     db = get_db()
+    try:
+        _store(db, pdf_uuid, filename, pages, chunks, vectors, tables)
+    except Exception:
+        # Never leave half a document behind (it would show up in search but not in the sidebar).
+        for coll in (db.chunks, db.table_rows, db.tables, db.documents):
+            try:
+                coll.delete_many({"pdf_uuid": pdf_uuid})
+            except Exception:
+                logger.warning("Cleanup after failed upload did not finish", exc_info=True)
+        raise
+    logger.info("Ingested %s: %d chunks, %d tables", filename, len(chunks), len(tables))
+    return {
+        "pdf_uuid": pdf_uuid,
+        "filename": filename,
+        "pages": pages,
+        "text_chunks_stored": len(text_chunks),
+        "tables_stored": len(tables),
+    }
+
+
+def _store(db, pdf_uuid: str, filename: str, pages: int, chunks: List[dict], vectors: List[List[float]], tables: List[dict]) -> None:
     db.chunks.insert_many(
         [{**c, "pdf_uuid": pdf_uuid, "filename": filename, "embedding": v} for c, v in zip(chunks, vectors)]
     )
@@ -93,14 +125,9 @@ def ingest_pdf(filename: str, data: bytes) -> dict:
             "pages": pages,
             "chunk_count": len(chunks),
             "table_count": len(tables),
+            # Remembered so the app can warn if questions are later embedded with a different model.
+            "embedding_model": config.EMBEDDING_MODEL,
+            "embedding_dim": config.EMBEDDING_DIM,
             "uploaded_at": datetime.now(timezone.utc),
         }
     )
-    logger.info("Ingested %s: %d chunks, %d tables", filename, len(chunks), len(tables))
-    return {
-        "pdf_uuid": pdf_uuid,
-        "filename": filename,
-        "pages": pages,
-        "text_chunks_stored": len(text_chunks),
-        "tables_stored": len(tables),
-    }
