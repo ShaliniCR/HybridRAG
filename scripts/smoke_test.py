@@ -15,6 +15,9 @@ import urllib.request
 import uuid
 from pathlib import Path
 
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # Windows consoles default to cp1252
+
 BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8000").rstrip("/")
 PDF = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "fifa_world_cup.pdf"
 PDF_NAME = "FIFA World Cup.pdf"
